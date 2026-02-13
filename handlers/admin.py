@@ -3,7 +3,7 @@ from aiogram.filters import Command
 from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
 
-from models import Category, Question, Filter, User, Answer
+from models import Category, Question, Filter, User, Answer , AdminVideo
 from states import AdminStates
 from keyboards import admin_kb
 from services.filter_engine import FilterEngine
@@ -630,6 +630,109 @@ async def view_filter(callback: CallbackQuery):
         reply_markup=admin_kb.get_filter_actions_keyboard(filter_id),
         parse_mode='HTML'
     )
+
+
+# ==================== ADMIN VIDEO UPLOAD ====================
+
+
+@router.callback_query(F.data == 'admin:video')
+async def admin_video_menu(callback: CallbackQuery, state: FSMContext):
+    """Start admin video upload flow"""
+    if not is_admin(callback.from_user.id):
+        await callback.answer("❌ Sizda admin huquqi yo'q!", show_alert=True)
+        return
+
+    await callback.message.edit_text(
+        "🎥 <b>Video yuklash</b>\n\n"
+        "Iltimos, videoni yuboring. Agar siz dumaloq video yuborsangiz (video note), u avtomatik `dumaloq` sifatida saqlanadi.\n"
+        "Agar oddiy to'rtburchak video yuborsangiz, u `to'rtburchak` sifatida saqlanadi.\n\n"
+        "Videoni yuborganingizdan so'ng, tasdiqlash tugmalari ko'rsatiladi.",
+        parse_mode='HTML'
+    )
+    await state.set_state(AdminStates.uploading_video)
+    await callback.answer()
+
+
+@router.message(AdminStates.uploading_video, F.video | F.video_note)
+async def receive_admin_video(message: Message, state: FSMContext):
+    """Receive video or video_note from admin and ask for confirmation"""
+    if not is_admin(message.from_user.id):
+        await message.answer("❌ Sizda admin huquqi yo'q!")
+        return
+
+    file_id = None
+    style = 'rect'
+
+    if message.video:
+        file_id = message.video.file_id
+        style = 'rect'
+    elif message.video_note:
+        file_id = message.video_note.file_id
+        style = 'round'
+    else:
+        await message.answer("❌ Iltimos, video yoki dumaloq video yuboring.")
+        return
+
+    # Save pending video
+    video_id = await AdminVideo.create_pending(file_id, style, message.from_user.id)
+
+    # Send preview
+    if style == 'rect':
+        await message.answer_video(video=file_id)
+    else:
+        await message.answer_video_note(video_note=file_id)
+
+    # Confirmation keyboard
+    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text='✅ Maqul', callback_data=f'video_confirm:approve:{video_id}'),
+            InlineKeyboardButton(text='❌ Bekor', callback_data=f'video_confirm:reject:{video_id}')
+        ]
+    ])
+
+    await message.answer("Videoni tasdiqlaysizmi?", reply_markup=kb)
+    await state.set_state(AdminStates.confirming_video)
+
+
+@router.callback_query(F.data.startswith('video_confirm:'), AdminStates.confirming_video)
+async def handle_video_confirm(callback: CallbackQuery, state: FSMContext):
+    """Handle admin confirmation of uploaded video"""
+    if not is_admin(callback.from_user.id):
+        await callback.answer("❌ Sizda admin huquqi yo'q!", show_alert=True)
+        return
+
+    parts = callback.data.split(':')
+    if len(parts) < 3:
+        await callback.answer("❌ Noto'g'ri so'rov!", show_alert=True)
+        return
+
+    action = parts[1]
+    vid = int(parts[2])
+
+    if action == 'approve':
+        await AdminVideo.approve(vid)
+        await callback.message.edit_text(
+            "✅ Video tasdiqlandi va endi foydalanuvchilarga ko'rsatiladi.",
+            reply_markup=admin_kb.get_admin_main_menu(),
+            parse_mode='HTML'
+        )
+        await state.set_state(AdminStates.main_menu)
+        await callback.answer("✅ Tasdiqlandi!")
+        return
+
+    if action == 'reject':
+        await AdminVideo.delete(vid)
+        await callback.message.edit_text(
+            "❌ Video bekor qilindi. Iltimos, yangi videoni yuboring yoki orqaga qayting.",
+            reply_markup=admin_kb.get_admin_main_menu(),
+            parse_mode='HTML'
+        )
+        await state.set_state(AdminStates.main_menu)
+        await callback.answer()
+        return
+    
     await callback.answer()
 
 

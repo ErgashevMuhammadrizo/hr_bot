@@ -287,3 +287,42 @@ class Filter:
         """Get filter by ID"""
         query = 'SELECT * FROM filters WHERE id = ?'
         return await db.fetchone(query, (filter_id,))
+
+
+
+class AdminVideo:
+    """Admin uploaded videos"""
+
+    @staticmethod
+    async def create_pending(file_id: str, style: str, uploaded_by: int = None) -> int:
+        """Create a pending video record"""
+        query = '''
+            INSERT INTO admin_videos (file_id, style, approved, uploaded_by)
+            VALUES (?, ?, 0, ?)
+        '''
+        return await db.execute(query, (file_id, style, uploaded_by))
+
+    @staticmethod
+    async def approve(video_id: int):
+        """Mark given video as approved and unapprove others"""
+        # Unapprove all
+        await db.execute('UPDATE admin_videos SET approved = 0', ())
+        # Approve the selected
+        await db.execute('UPDATE admin_videos SET approved = 1 WHERE id = ?', (video_id,))
+
+    @staticmethod
+    async def delete(video_id: int):
+        """Delete a video record"""
+        await db.execute('DELETE FROM admin_videos WHERE id = ?', (video_id,))
+
+    @staticmethod
+    async def get_approved():
+        """Return latest approved video or None"""
+        query = 'SELECT * FROM admin_videos WHERE approved = 1 ORDER BY id DESC LIMIT 1'
+        return await db.fetchone(query, ())
+
+    @staticmethod
+    async def get_by_id(video_id: int):
+        """Get video by id"""
+        query = 'SELECT * FROM admin_videos WHERE id = ?'
+        return await db.fetchone(query, (video_id,))

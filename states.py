@@ -34,3 +34,7 @@ class AdminStates(StatesGroup):
     # Export
     selecting_export_category = State()
     selecting_export_type = State()
+
+    # Video upload
+    uploading_video = State()
+    confirming_video = State()

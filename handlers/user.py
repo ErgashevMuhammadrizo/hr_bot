@@ -3,7 +3,7 @@ from aiogram.filters import CommandStart, Command
 from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
 
-from models import User, Category, Question, Answer
+from models import User, Category, Question, Answer , AdminVideo
 from states import UserRegistration
 from keyboards import user_kb
 from html import escape
@@ -37,6 +37,18 @@ async def cmd_start(message: Message, state: FSMContext):
     # Get active categories
     categories = await Category.get_all_active()
     
+    # Send approved intro video if exists
+    approved = await AdminVideo.get_approved()
+    if approved:
+        try:
+            if approved['style'] == 'rect':
+                await message.answer_video(video=approved['file_id'])
+            else:
+                await message.answer_video_note(video_note=approved['file_id'])
+        except Exception:
+            # If sending fails, ignore and continue
+            pass
+
     if not categories:
         await message.answer(
             "❌ Hozirda faol kategoriyalar mavjud emas.\n"
@@ -313,3 +325,4 @@ async def main_menu(message: Message):
         "Ma'lumotlaringizni ko'rish: /info",
         reply_markup=user_kb.get_main_menu_keyboard()
     )
+

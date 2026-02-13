@@ -10,6 +10,7 @@ def get_admin_main_menu() -> InlineKeyboardMarkup:
     builder.button(text="📁 Kategoriyalar", callback_data="admin:categories")
     builder.button(text="❓ Savollar", callback_data="admin:questions")
     builder.button(text="🔍 Filterlar", callback_data="admin:filters")
+    builder.button(text="🎥 Video", callback_data="admin:video")
     builder.button(text="📥 Eksport (PDF)", callback_data="admin:export")
     builder.button(text="📊 Statistika", callback_data="admin:stats")
     

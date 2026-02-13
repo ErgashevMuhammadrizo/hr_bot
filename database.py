@@ -103,6 +103,18 @@ class Database:
                 )
             ''')
 
+            # Admin videos table (stores uploaded videos by admin)
+            await cursor.execute('''
+                CREATE TABLE IF NOT EXISTS admin_videos (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    file_id TEXT NOT NULL,
+                    style TEXT NOT NULL, -- 'rect' or 'round'
+                    approved BOOLEAN DEFAULT 0,
+                    uploaded_by BIGINT,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+
             await self.connection.commit()
 
     async def init_default_data(self):
